@@ -32,7 +32,7 @@ class CatLauncherApp(tk.Tk):
         self.minsize(940, 620)
         self.configure(bg=BG)
 
-        self.minecraft_dir = Path.home() / "AppData" / "Roaming" / ".minecraft"
+        self.minecraft_dir = Path(minecraft_launcher_lib.utils.get_minecraft_directory()) if minecraft_launcher_lib else (Path.home() / ".minecraft")
         self.versions: list[dict] = []
         self.filtered_versions: list[dict] = []
         self.installed_ids: set[str] = set()
