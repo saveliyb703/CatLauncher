@@ -13,23 +13,23 @@ except ImportError:
     minecraft_launcher_lib = None
 
 
-BG = "#0b1020"
-PANEL = "#121b2e"
-PANEL_ALT = "#17233a"
-TEXT = "#f4f7ff"
-MUTED = "#91a0bb"
-ACCENT = "#8b5cf6"
-ACCENT_HOVER = "#a78bfa"
-GREEN = "#34d399"
-BORDER = "#263550"
+BG = "#0a0f18"
+PANEL = "#111a27"
+PANEL_ALT = "#1a2838"
+TEXT = "#edf4fb"
+MUTED = "#91a2b5"
+ACCENT = "#38bdf8"
+ACCENT_HOVER = "#7dd3fc"
+GREEN = "#4ade80"
+BORDER = "#243548"
 
 
 class CatLauncherApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("CatLauncher")
-        self.geometry("1120x720")
-        self.minsize(940, 620)
+        self.geometry("1240x780")
+        self.minsize(1020, 680)
         self.configure(bg=BG)
 
         self.minecraft_dir = Path(minecraft_launcher_lib.utils.get_minecraft_directory()) if minecraft_launcher_lib else (Path.home() / ".minecraft")
@@ -93,51 +93,49 @@ class CatLauncherApp(tk.Tk):
         root = tk.Frame(self, bg=BG)
         root.pack(fill="both", expand=True)
 
-        sidebar = tk.Frame(root, bg="#0e1728", width=220, padx=18, pady=22)
+        sidebar = tk.Frame(root, bg="#0d1622", width=210, padx=20, pady=24)
         sidebar.pack(side="left", fill="y")
         sidebar.pack_propagate(False)
 
-        brand = tk.Frame(sidebar, bg="#0e1728")
-        brand.pack(fill="x", pady=(0, 34))
-        tk.Label(brand, text="CAT", bg="#0e1728", fg=ACCENT,
-                 font=("Segoe UI", 25, "bold")).pack(side="left")
-        tk.Label(brand, text="LAUNCHER", bg="#0e1728", fg=TEXT,
-                 font=("Segoe UI", 16, "bold")).pack(side="left", padx=(5, 0))
+        brand = tk.Frame(sidebar, bg="#0d1622")
+        brand.pack(fill="x", pady=(0, 42))
+        tk.Label(brand, text="CAT", bg="#0d1622", fg=ACCENT,
+                 font=("Segoe UI", 24, "bold")).pack(side="left")
+        tk.Label(brand, text="LAUNCHER", bg="#0d1622", fg=TEXT,
+                 font=("Segoe UI", 14, "bold")).pack(side="left", padx=(6, 0))
 
-        self._label(sidebar, "МЕНЮ", 9, MUTED, "bold").pack(fill="x", pady=(0, 12))
+        self._label(sidebar, "БИБЛИОТЕКА", 9, MUTED, "bold").pack(fill="x", pady=(0, 12))
         self._nav_item(sidebar, "▦", "Версии Minecraft", True)
-        self._nav_item(sidebar, "⚙", "Настройки", False)
-        self._nav_item(sidebar, "ℹ", "О проекте", False)
 
-        bottom = tk.Frame(sidebar, bg="#0e1728")
+        bottom = tk.Frame(sidebar, bg="#0d1622")
         bottom.pack(side="bottom", fill="x")
         tk.Frame(bottom, bg=BORDER, height=1).pack(fill="x", pady=(0, 14))
         self._label(bottom, "CATLAUNCHER", 9, MUTED, "bold").pack(anchor="w")
         self._label(bottom, "Windows • Java Edition", 9, MUTED).pack(anchor="w", pady=(4, 0))
 
-        content = tk.Frame(root, bg=BG, padx=28, pady=24)
+        content = tk.Frame(root, bg=BG, padx=34, pady=30)
         content.pack(side="left", fill="both", expand=True)
 
         top = tk.Frame(content, bg=BG)
         top.pack(fill="x")
         title_area = tk.Frame(top, bg=BG)
         title_area.pack(side="left", fill="x", expand=True)
-        self._label(title_area, "Библиотека Minecraft", 23, TEXT, "bold").pack(anchor="w")
-        self._label(title_area, "Выбирай версию, устанавливай и управляй своей игрой.", 10, MUTED).pack(anchor="w", pady=(5, 0))
-        self._button(top, "Обновить каталог ↻", self._load_catalog).pack(side="right", anchor="center")
+        self._label(title_area, "Minecraft", 28, TEXT, "bold").pack(anchor="w")
+        self._label(title_area, "Управляй версиями игры в одном месте.", 11, MUTED).pack(anchor="w", pady=(6, 0))
+        self._button(top, "↻  Обновить каталог", self._load_catalog).pack(side="right", anchor="center")
 
-        hero = tk.Frame(content, bg=PANEL, padx=22, pady=18,
+        hero = tk.Frame(content, bg=PANEL, padx=26, pady=22,
                         highlightthickness=1, highlightbackground=BORDER)
         hero.pack(fill="x", pady=(22, 18))
         hero_left = tk.Frame(hero, bg=PANEL)
         hero_left.pack(side="left", fill="x", expand=True)
-        self._label(hero_left, "ТВОЯ ИГРА. ТВОИ ПРАВИЛА.", 9, ACCENT_HOVER, "bold").pack(anchor="w")
-        self._label(hero_left, "Все официальные версии в одном месте", 16, TEXT, "bold").pack(anchor="w", pady=(7, 4))
-        self._label(hero_left, "Релизы, снапшоты, бета- и альфа-версии из каталога Mojang.", 10, MUTED).pack(anchor="w")
-        self._label(hero, "✦", 34, ACCENT_HOVER, "bold").pack(side="right", padx=18)
+        self._label(hero_left, "ОФИЦИАЛЬНЫЙ КАТАЛОГ MOJANG", 9, ACCENT, "bold").pack(anchor="w")
+        self._label(hero_left, "Любая версия. В пару кликов.", 19, TEXT, "bold").pack(anchor="w", pady=(8, 5))
+        self._label(hero_left, "Находи релизы, снапшоты и архивные версии Minecraft.", 10, MUTED).pack(anchor="w")
+        self._label(hero, "MINECRAFT", 17, ACCENT, "bold").pack(side="right", padx=12)
 
         toolbar = tk.Frame(content, bg=BG)
-        toolbar.pack(fill="x", pady=(0, 12))
+        toolbar.pack(fill="x", pady=(0, 16))
         search = tk.Entry(
             toolbar, textvariable=self.search_var, bg=PANEL, fg=TEXT,
             insertbackground=TEXT, relief="flat", bd=0,
@@ -157,7 +155,7 @@ class CatLauncherApp(tk.Tk):
         body = tk.Frame(content, bg=BG)
         body.pack(fill="both", expand=True)
 
-        list_panel = tk.Frame(body, bg=PANEL, padx=14, pady=14,
+        list_panel = tk.Frame(body, bg=PANEL, padx=18, pady=18,
                               highlightthickness=1, highlightbackground=BORDER)
         list_panel.pack(side="left", fill="both", expand=True)
         list_header = tk.Frame(list_panel, bg=PANEL)
@@ -169,7 +167,7 @@ class CatLauncherApp(tk.Tk):
         list_wrap = tk.Frame(list_panel, bg=PANEL)
         list_wrap.pack(fill="both", expand=True)
         self.version_list = tk.Listbox(
-            list_wrap, bg=PANEL, fg=TEXT, selectbackground="#3b2b68",
+            list_wrap, bg=PANEL, fg=TEXT, selectbackground="#16445c",
             selectforeground="white", activestyle="none", relief="flat",
             bd=0, font=("Segoe UI", 11), highlightthickness=0,
             exportselection=False,
@@ -181,12 +179,12 @@ class CatLauncherApp(tk.Tk):
         scroll.pack(side="right", fill="y")
         self.version_list.bind("<<ListboxSelect>>", self._on_select)
 
-        details = tk.Frame(body, bg=PANEL, width=280, padx=18, pady=18,
+        details = tk.Frame(body, bg=PANEL, width=310, padx=22, pady=22,
                            highlightthickness=1, highlightbackground=BORDER)
         details.pack(side="right", fill="y", padx=(16, 0))
         details.pack_propagate(False)
         self._label(details, "ВЫБРАННАЯ ВЕРСИЯ", 9, MUTED, "bold").pack(anchor="w")
-        self.detail_version = self._label(details, "Выбери версию", 23, TEXT, "bold")
+        self.detail_version = self._label(details, "Выбери версию", 25, TEXT, "bold")
         self.detail_version.pack(anchor="w", pady=(14, 4))
         self.detail_type = self._label(details, "Каталог ещё загружается", 10, MUTED)
         self.detail_type.pack(anchor="w")
@@ -194,13 +192,13 @@ class CatLauncherApp(tk.Tk):
         self.detail_state = self._label(details, "Статус: —", 10, MUTED)
         self.detail_state.pack(anchor="w")
         self._label(details, "ПАПКА ИГРЫ", 9, MUTED, "bold").pack(anchor="w", pady=(24, 7))
-        self._label(details, str(self.minecraft_dir), 8, MUTED).pack(anchor="w")
+        self._label(details, str(self.minecraft_dir), 9, MUTED).pack(anchor="w")
         self.install_button = self._button(details, "Установить версию", self._install_selected, True)
         self.install_button.pack(fill="x", pady=(24, 8))
         self.launch_button = self._button(details, "Запустить", self._launch_info)
         self.launch_button.pack(fill="x")
         self.launch_button.configure(state="disabled")
-        self._label(details, "Запуск с лицензией Microsoft появится после подключения авторизации аккаунта.", 8, MUTED).pack(anchor="w", pady=(14, 0))
+        self._label(details, "Запуск станет доступен после подключения безопасной авторизации Microsoft.", 9, MUTED).pack(anchor="w", pady=(14, 0))
 
         footer = tk.Frame(content, bg=BG)
         footer.pack(fill="x", pady=(14, 0))
@@ -212,8 +210,8 @@ class CatLauncherApp(tk.Tk):
         self.progress.pack(side="right")
 
     def _nav_item(self, parent, icon, text, active):
-        bg = "#241d43" if active else "#0e1728"
-        fg = ACCENT_HOVER if active else MUTED
+        bg = "#123047" if active else "#0d1622"
+        fg = ACCENT if active else MUTED
         item = tk.Frame(parent, bg=bg, padx=12, pady=12)
         item.pack(fill="x", pady=3)
         tk.Label(item, text=icon, bg=bg, fg=fg, font=("Segoe UI", 12)).pack(side="left")
@@ -271,7 +269,9 @@ class CatLauncherApp(tk.Tk):
             query = ""
         self.filtered_versions = [
             version for version in self.versions
-            if (self.category == "all" or version.get("type") == self.category)
+            if (self.category == "all" or version.get("type") == self.category
+                or (self.category == "beta" and version.get("type") == "old_beta")
+                or (self.category == "alpha" and version.get("type") == "old_alpha"))
             and (not query or query in version.get("id", "").lower())
         ]
         self.version_list.delete(0, tk.END)
@@ -279,7 +279,7 @@ class CatLauncherApp(tk.Tk):
             version_id = version.get("id", "Unknown")
             kind = version.get("type", "custom")
             marker = "  ✓" if version_id in self.installed_ids else ""
-            self.version_list.insert(tk.END, f"{version_id:<18} {kind}{marker}")
+            self.version_list.insert(tk.END, f"  {version_id}     {kind.upper()}{marker}")
         self.version_count_var.set(f"{len(self.filtered_versions)} версий")
         if not self.filtered_versions:
             self._clear_details()
