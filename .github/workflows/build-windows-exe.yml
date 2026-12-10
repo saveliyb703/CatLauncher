@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -33,3 +33,12 @@ jobs:
           path: dist/CatLauncher.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: CatLauncher — latest Windows build
+          prerelease: true
+          make_latest: false
+          files: dist/CatLauncher.exe
