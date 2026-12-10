@@ -37,8 +37,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: v1.0.0
           name: CatLauncher — latest Windows build
-          prerelease: true
-          make_latest: false
+          prerelease: false
+          make_latest: true
           files: dist/CatLauncher.exe
