@@ -1,65 +1,43 @@
 # CatLauncher
 
-Простой Minecraft launcher-проект на Python.
+CatLauncher — лаунчер Minecraft Java Edition для Windows.
 
 ## Возможности
-- запуск клиента Minecraft из выбранного JAR файла;
-- выбор Java, папки игры и никнейма;
-- настройка памяти, разрешения окна и сервера;
-- простой графический интерфейс на Tkinter.
 
-## Как собрать CatLauncher.exe через GitHub Actions (рекомендуется)
+- каталог официальных версий Minecraft от Mojang;
+- фильтры: релизы, снапшоты, Beta и Alpha;
+- поиск по номеру версии;
+- установка выбранной версии и необходимых игровых файлов;
+- отображение уже установленных версий;
+- графический интерфейс в тёмном стиле.
 
-Сборка выполняется на Windows-сервере GitHub — устанавливать Python на своём компьютере не нужно.
+## Сборка CatLauncher.exe через GitHub Actions
 
-1. Открой вкладку [Actions](https://github.com/saveliyb703/CatLauncher/actions).
-2. Выбери workflow **Build CatLauncher EXE**.
-3. Нажми **Run workflow**, выбери ветку `main` и подтверди запуск.
-4. Дождись завершения сборки с зелёной галочкой.
-5. Открой завершённый запуск и внизу страницы скачай артефакт **CatLauncher-Windows**.
-6. Распакуй ZIP-архив. Внутри будет `CatLauncher.exe`.
+1. Открой [Actions](https://github.com/saveliyb703/CatLauncher/actions).
+2. Выбери **Build CatLauncher EXE**.
+3. Нажми **Run workflow** и выбери ветку `main`.
+4. Дождись зелёной галочки.
+5. Открой запуск workflow и скачай артефакт **CatLauncher-Windows**.
+6. Распакуй ZIP — внутри будет `CatLauncher.exe`.
 
-При каждом push в ветку `main` или `master` workflow также запускается автоматически.
+После каждого push в `main` или `master` сборка запускается автоматически.
 
-## Локальная сборка EXE на Windows
+## Локальная сборка на Windows
 
-Если установлен Python 3.11:
+Требуется Python 3.11 или новее:
 
 ```powershell
-python -m pip install --upgrade pip pyinstaller
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name CatLauncher --paths . build_entry.py
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CatLauncher --paths . --collect-all minecraft_launcher_lib build_entry.py
 ```
 
-Готовый файл появится здесь:
+Файл появится в `dist/CatLauncher.exe`.
 
-```
-dist/CatLauncher.exe
-```
+## Важно
 
-## Установка через свой installer
+Сейчас CatLauncher умеет получать каталог и устанавливать официальные версии Minecraft. Запуск установленной игры требует следующего этапа — безопасной авторизации Microsoft и проверки лицензии Minecraft. Кнопка запуска пока отключена; лаунчер не использует тестовые или обходные аккаунты.
 
-```bash
-python installer.py --target C:\\CatLauncher
-```
+## Библиотеки
 
-Это Windows-версия установщика. Он создаёт папку с готовой точкой запуска `run_catlauncher.bat`.
-
-После запуска в целевой папке появятся:
-- `run_catlauncher.bat` для Windows;
-- `run_catlauncher.py` для запуска из Python.
-
-## Запуск из исходного кода
-
-```bash
-python -m catlauncher
-```
-
-## Тесты
-
-```bash
-pytest -q
-```
-
-## Примечание
-
-Это базовый launcher для локального запуска клиента. Для полноценной установки Minecraft-версий и модов потребуется отдельный механизм загрузки ресурсов и библиотеки вроде minecraft-launcher-lib.
+- [minecraft-launcher-lib](https://minecraft-launcher-lib.readthedocs.io/) — каталог, загрузка и установка игровых файлов.
