@@ -1,137 +1,386 @@
 from __future__ import annotations
 
 import os
+import queue
+import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import messagebox, ttk
+from pathlib import Path
 
-from .launcher import LaunchConfig, detect_java, launch_game
+try:
+    import minecraft_launcher_lib
+except ImportError:
+    minecraft_launcher_lib = None
+
+
+BG = "#0b1020"
+PANEL = "#121b2e"
+PANEL_ALT = "#17233a"
+TEXT = "#f4f7ff"
+MUTED = "#91a0bb"
+ACCENT = "#8b5cf6"
+ACCENT_HOVER = "#a78bfa"
+GREEN = "#34d399"
+BORDER = "#263550"
 
 
 class CatLauncherApp(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("CatLauncher")
-        self.geometry("760x620")
-        self.minsize(680, 560)
-        self.configure(bg="#0b1020")
+        self.geometry("1120x720")
+        self.minsize(940, 620)
+        self.configure(bg=BG)
 
-        self.username_var = tk.StringVar(value=os.environ.get("USERNAME", "Player"))
-        self.java_var = tk.StringVar(value=detect_java())
-        self.jar_var = tk.StringVar(value="")
-        self.game_dir_var = tk.StringVar(value=os.path.join(os.path.expanduser("~"), ".minecraft"))
-        self.server_var = tk.StringVar(value="")
-        self.memory_var = tk.StringVar(value="2048")
-        self.width_var = tk.StringVar(value="1280")
-        self.height_var = tk.StringVar(value="720")
+        self.minecraft_dir = Path.home() / "AppData" / "Roaming" / ".minecraft"
+        self.versions: list[dict] = []
+        self.filtered_versions: list[dict] = []
+        self.installed_ids: set[str] = set()
+        self.selected_version: dict | None = None
+        self.category = "all"
+        self.events: queue.Queue = queue.Queue()
+        self.busy = False
 
+        self.search_var = tk.StringVar()
+        self.status_var = tk.StringVar(value="Готов к работе")
+        self.version_count_var = tk.StringVar(value="Загрузка каталога…")
+
+        self._setup_style()
         self._build_ui()
+        self.after(120, self._poll_events)
+        self._load_catalog()
+
+    def _setup_style(self) -> None:
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(
+            "Cat.Vertical.TScrollbar",
+            background=PANEL_ALT,
+            troughcolor=BG,
+            bordercolor=BG,
+            arrowcolor=MUTED,
+        )
+        style.configure(
+            "Cat.Horizontal.TProgressbar",
+            troughcolor="#202d45",
+            background=ACCENT,
+            bordercolor="#202d45",
+            lightcolor=ACCENT,
+            darkcolor=ACCENT,
+        )
+
+    def _label(self, parent, text, size=10, color=TEXT, weight="normal"):
+        return tk.Label(
+            parent, text=text, bg=parent.cget("bg"), fg=color,
+            font=("Segoe UI", size, weight), anchor="w"
+        )
+
+    def _button(self, parent, text, command, primary=False, width=None):
+        bg = ACCENT if primary else PANEL_ALT
+        active = ACCENT_HOVER if primary else "#22314d"
+        return tk.Button(
+            parent, text=text, command=command, width=width,
+            bg=bg, fg="white" if primary else TEXT,
+            activebackground=active, activeforeground="white",
+            relief="flat", bd=0, cursor="hand2",
+            font=("Segoe UI", 10, "bold"), padx=16, pady=10,
+        )
 
     def _build_ui(self) -> None:
-        shell = tk.Frame(self, bg="#0b1020", padx=20, pady=18)
-        shell.pack(fill="both", expand=True)
+        root = tk.Frame(self, bg=BG)
+        root.pack(fill="both", expand=True)
 
-        header = tk.Frame(shell, bg="#121a2b", padx=22, pady=18)
-        header.pack(fill="x")
+        sidebar = tk.Frame(root, bg="#0e1728", width=220, padx=18, pady=22)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
 
-        tk.Label(header, text="CATLAUNCHER", fg="#f8fafc", bg="#121a2b",
-                 font=("Segoe UI", 22, "bold")).pack(anchor="w")
-        tk.Label(header, text="Minecraft launcher", fg="#9fb3d1", bg="#121a2b",
-                 font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 0))
+        brand = tk.Frame(sidebar, bg="#0e1728")
+        brand.pack(fill="x", pady=(0, 34))
+        tk.Label(brand, text="CAT", bg="#0e1728", fg=ACCENT,
+                 font=("Segoe UI", 25, "bold")).pack(side="left")
+        tk.Label(brand, text="LAUNCHER", bg="#0e1728", fg=TEXT,
+                 font=("Segoe UI", 16, "bold")).pack(side="left", padx=(5, 0))
 
-        body = tk.Frame(shell, bg="#0b1020", pady=18)
+        self._label(sidebar, "МЕНЮ", 9, MUTED, "bold").pack(fill="x", pady=(0, 12))
+        self._nav_item(sidebar, "▦", "Версии Minecraft", True)
+        self._nav_item(sidebar, "⚙", "Настройки", False)
+        self._nav_item(sidebar, "ℹ", "О проекте", False)
+
+        bottom = tk.Frame(sidebar, bg="#0e1728")
+        bottom.pack(side="bottom", fill="x")
+        tk.Frame(bottom, bg=BORDER, height=1).pack(fill="x", pady=(0, 14))
+        self._label(bottom, "CATLAUNCHER", 9, MUTED, "bold").pack(anchor="w")
+        self._label(bottom, "Windows • Java Edition", 9, MUTED).pack(anchor="w", pady=(4, 0))
+
+        content = tk.Frame(root, bg=BG, padx=28, pady=24)
+        content.pack(side="left", fill="both", expand=True)
+
+        top = tk.Frame(content, bg=BG)
+        top.pack(fill="x")
+        title_area = tk.Frame(top, bg=BG)
+        title_area.pack(side="left", fill="x", expand=True)
+        self._label(title_area, "Библиотека Minecraft", 23, TEXT, "bold").pack(anchor="w")
+        self._label(title_area, "Выбирай версию, устанавливай и управляй своей игрой.", 10, MUTED).pack(anchor="w", pady=(5, 0))
+        self._button(top, "Обновить каталог ↻", self._load_catalog).pack(side="right", anchor="center")
+
+        hero = tk.Frame(content, bg=PANEL, padx=22, pady=18,
+                        highlightthickness=1, highlightbackground=BORDER)
+        hero.pack(fill="x", pady=(22, 18))
+        hero_left = tk.Frame(hero, bg=PANEL)
+        hero_left.pack(side="left", fill="x", expand=True)
+        self._label(hero_left, "ТВОЯ ИГРА. ТВОИ ПРАВИЛА.", 9, ACCENT_HOVER, "bold").pack(anchor="w")
+        self._label(hero_left, "Все официальные версии в одном месте", 16, TEXT, "bold").pack(anchor="w", pady=(7, 4))
+        self._label(hero_left, "Релизы, снапшоты, бета- и альфа-версии из каталога Mojang.", 10, MUTED).pack(anchor="w")
+        self._label(hero, "✦", 34, ACCENT_HOVER, "bold").pack(side="right", padx=18)
+
+        toolbar = tk.Frame(content, bg=BG)
+        toolbar.pack(fill="x", pady=(0, 12))
+        search = tk.Entry(
+            toolbar, textvariable=self.search_var, bg=PANEL, fg=TEXT,
+            insertbackground=TEXT, relief="flat", bd=0,
+            font=("Segoe UI", 11), highlightthickness=1,
+            highlightbackground=BORDER, highlightcolor=ACCENT,
+        )
+        search.pack(side="left", fill="x", expand=True, ipady=11, padx=(0, 14))
+        search.insert(0, "Поиск версии: например 1.20.4")
+        search.bind("<FocusIn>", self._clear_search_hint)
+        search.bind("<KeyRelease>", lambda _event: self._apply_filter())
+
+        filters = tk.Frame(toolbar, bg=BG)
+        filters.pack(side="right")
+        for key, label in (("all", "Все"), ("release", "Релизы"), ("snapshot", "Снапшоты"), ("beta", "Beta"), ("alpha", "Alpha")):
+            self._filter_button(filters, key, label)
+
+        body = tk.Frame(content, bg=BG)
         body.pack(fill="both", expand=True)
 
-        left = tk.Frame(body, bg="#121a2b", padx=16, pady=16)
-        left.pack(side="left", fill="both", expand=True)
+        list_panel = tk.Frame(body, bg=PANEL, padx=14, pady=14,
+                              highlightthickness=1, highlightbackground=BORDER)
+        list_panel.pack(side="left", fill="both", expand=True)
+        list_header = tk.Frame(list_panel, bg=PANEL)
+        list_header.pack(fill="x", pady=(0, 10))
+        self._label(list_header, "ДОСТУПНЫЕ ВЕРСИИ", 9, MUTED, "bold").pack(side="left")
+        tk.Label(list_header, textvariable=self.version_count_var, bg=PANEL, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(side="right")
 
-        right = tk.Frame(body, bg="#121a2b", padx=16, pady=16)
-        right.pack(side="right", fill="y", padx=(16, 0))
+        list_wrap = tk.Frame(list_panel, bg=PANEL)
+        list_wrap.pack(fill="both", expand=True)
+        self.version_list = tk.Listbox(
+            list_wrap, bg=PANEL, fg=TEXT, selectbackground="#3b2b68",
+            selectforeground="white", activestyle="none", relief="flat",
+            bd=0, font=("Segoe UI", 11), highlightthickness=0,
+            exportselection=False,
+        )
+        scroll = ttk.Scrollbar(list_wrap, orient="vertical", command=self.version_list.yview,
+                               style="Cat.Vertical.TScrollbar")
+        self.version_list.configure(yscrollcommand=scroll.set)
+        self.version_list.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.version_list.bind("<<ListboxSelect>>", self._on_select)
 
-        fields = [
-            ("Никнейм", "username", self.username_var),
-            ("Java", "java", self.java_var),
-            ("Minecraft JAR", "jar", self.jar_var),
-            ("Папка игры", "dir", self.game_dir_var),
-            ("Сервер", "server", self.server_var),
-            ("Память (МБ)", "memory", self.memory_var),
-            ("Ширина", "width", self.width_var),
-            ("Высота", "height", self.height_var),
+        details = tk.Frame(body, bg=PANEL, width=280, padx=18, pady=18,
+                           highlightthickness=1, highlightbackground=BORDER)
+        details.pack(side="right", fill="y", padx=(16, 0))
+        details.pack_propagate(False)
+        self._label(details, "ВЫБРАННАЯ ВЕРСИЯ", 9, MUTED, "bold").pack(anchor="w")
+        self.detail_version = self._label(details, "Выбери версию", 23, TEXT, "bold")
+        self.detail_version.pack(anchor="w", pady=(14, 4))
+        self.detail_type = self._label(details, "Каталог ещё загружается", 10, MUTED)
+        self.detail_type.pack(anchor="w")
+        tk.Frame(details, bg=BORDER, height=1).pack(fill="x", pady=18)
+        self.detail_state = self._label(details, "Статус: —", 10, MUTED)
+        self.detail_state.pack(anchor="w")
+        self._label(details, "ПАПКА ИГРЫ", 9, MUTED, "bold").pack(anchor="w", pady=(24, 7))
+        self._label(details, str(self.minecraft_dir), 8, MUTED).pack(anchor="w")
+        self.install_button = self._button(details, "Установить версию", self._install_selected, True)
+        self.install_button.pack(fill="x", pady=(24, 8))
+        self.launch_button = self._button(details, "Запустить", self._launch_info)
+        self.launch_button.pack(fill="x")
+        self.launch_button.configure(state="disabled")
+        self._label(details, "Запуск с лицензией Microsoft появится после подключения авторизации аккаунта.", 8, MUTED).pack(anchor="w", pady=(14, 0))
+
+        footer = tk.Frame(content, bg=BG)
+        footer.pack(fill="x", pady=(14, 0))
+        self._label(footer, "●", 9, GREEN, "bold").pack(side="left")
+        tk.Label(footer, textvariable=self.status_var, bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(side="left", padx=(7, 0))
+        self.progress = ttk.Progressbar(footer, style="Cat.Horizontal.TProgressbar",
+                                        mode="determinate", length=190, maximum=100)
+        self.progress.pack(side="right")
+
+    def _nav_item(self, parent, icon, text, active):
+        bg = "#241d43" if active else "#0e1728"
+        fg = ACCENT_HOVER if active else MUTED
+        item = tk.Frame(parent, bg=bg, padx=12, pady=12)
+        item.pack(fill="x", pady=3)
+        tk.Label(item, text=icon, bg=bg, fg=fg, font=("Segoe UI", 12)).pack(side="left")
+        tk.Label(item, text=text, bg=bg, fg=TEXT if active else MUTED,
+                 font=("Segoe UI", 10, "bold" if active else "normal")).pack(side="left", padx=(10, 0))
+
+    def _filter_button(self, parent, key, label):
+        button = tk.Button(parent, text=label, command=lambda: self._set_category(key),
+                           bg=ACCENT if key == self.category else PANEL,
+                           fg="white" if key == self.category else MUTED,
+                           activebackground=ACCENT_HOVER, activeforeground="white",
+                           relief="flat", bd=0, padx=10, pady=9,
+                           font=("Segoe UI", 9, "bold"), cursor="hand2")
+        button.pack(side="left", padx=(5, 0))
+        if not hasattr(self, "filter_buttons"):
+            self.filter_buttons = {}
+        self.filter_buttons[key] = button
+
+    def _set_category(self, category):
+        self.category = category
+        for key, button in self.filter_buttons.items():
+            button.configure(bg=ACCENT if key == category else PANEL,
+                             fg="white" if key == category else MUTED)
+        self._apply_filter()
+
+    def _clear_search_hint(self, _event):
+        if self.search_var.get().startswith("Поиск версии:"):
+            self.search_var.set("")
+
+    def _load_catalog(self):
+        if minecraft_launcher_lib is None:
+            messagebox.showerror(
+                "Не установлена библиотека",
+                "Не найдена minecraft-launcher-lib. Переустанови CatLauncher или собери EXE из актуального workflow."
+            )
+            return
+        if self.busy:
+            return
+        self.busy = True
+        self.status_var.set("Получаем каталог Mojang…")
+        self.version_count_var.set("Загрузка…")
+
+        def worker():
+            try:
+                versions = minecraft_launcher_lib.utils.get_version_list()
+                installed = minecraft_launcher_lib.utils.get_installed_versions(str(self.minecraft_dir))
+                self.events.put(("catalog", versions, {item["id"] for item in installed}))
+            except Exception as exc:
+                self.events.put(("error", f"Не удалось получить каталог версий: {exc}"))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_filter(self):
+        query = self.search_var.get().strip().lower()
+        if query.startswith("поиск версии:"):
+            query = ""
+        self.filtered_versions = [
+            version for version in self.versions
+            if (self.category == "all" or version.get("type") == self.category)
+            and (not query or query in version.get("id", "").lower())
         ]
+        self.version_list.delete(0, tk.END)
+        for version in self.filtered_versions:
+            version_id = version.get("id", "Unknown")
+            kind = version.get("type", "custom")
+            marker = "  ✓" if version_id in self.installed_ids else ""
+            self.version_list.insert(tk.END, f"{version_id:<18} {kind}{marker}")
+        self.version_count_var.set(f"{len(self.filtered_versions)} версий")
+        if not self.filtered_versions:
+            self._clear_details()
 
-        for label_text, field_name, variable in fields:
-            row = tk.Frame(left, bg="#121a2b", pady=8)
-            row.pack(fill="x")
+    def _clear_details(self):
+        self.selected_version = None
+        self.detail_version.configure(text="Ничего не найдено")
+        self.detail_type.configure(text="Измени поиск или фильтр")
+        self.detail_state.configure(text="Статус: —")
+        self.install_button.configure(state="disabled")
 
-            tk.Label(row, text=label_text, width=18, anchor="w", bg="#121a2b", fg="#dfe7ff",
-                     font=("Segoe UI", 10, "bold")).pack(side="left")
+    def _on_select(self, _event=None):
+        selection = self.version_list.curselection()
+        if not selection:
+            return
+        self.selected_version = self.filtered_versions[selection[0]]
+        version_id = self.selected_version.get("id", "—")
+        kind = self.selected_version.get("type", "unknown")
+        installed = version_id in self.installed_ids
+        labels = {
+            "release": "Стабильный релиз",
+            "snapshot": "Тестовая версия (Snapshot)",
+            "old_beta": "Старая Beta",
+            "old_alpha": "Старая Alpha",
+            "beta": "Beta",
+            "alpha": "Alpha",
+        }
+        self.detail_version.configure(text=version_id)
+        self.detail_type.configure(text=labels.get(kind, kind.title()))
+        self.detail_state.configure(text="Статус: Установлена" if installed else "Статус: Не установлена",
+                                    fg=GREEN if installed else MUTED)
+        self.install_button.configure(text="Переустановить" if installed else "Установить версию",
+                                      state="normal" if not self.busy else "disabled")
 
-            entry = tk.Entry(row, textvariable=variable, bg="#0c1628", fg="#f8fafc", bd=0,
-                             insertbackground="#f8fafc", highlightthickness=1,
-                             highlightbackground="#24314d", highlightcolor="#36d399")
-            entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
+    def _install_selected(self):
+        if not self.selected_version or self.busy:
+            return
+        version_id = self.selected_version["id"]
+        self.busy = True
+        self.install_button.configure(state="disabled")
+        self.status_var.set(f"Подготовка Minecraft {version_id}…")
+        self.progress.configure(value=0)
 
-            if field_name in {"java", "jar", "dir"}:
-                btn = tk.Button(row, text="Обзор", command=lambda n=field_name: self._browse(n),
-                                bg="#1f5cff", fg="white", bd=0, padx=12, pady=6,
-                                font=("Segoe UI", 9, "bold"))
-                btn.pack(side="left")
+        def set_status(value):
+            self.events.put(("status", str(value)))
 
-        status = tk.Frame(right, bg="#0d1424", padx=14, pady=14)
-        status.pack(fill="both", expand=True)
+        def set_progress(value):
+            self.events.put(("progress", float(value)))
 
-        tk.Label(status, text="Статус", bg="#0d1424", fg="#8fb8ff",
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        tk.Label(status, text="Готов к запуску", bg="#0d1424", fg="#8ff7c1",
-                 font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(10, 18))
+        def set_max(value):
+            self.events.put(("maximum", float(value)))
 
-        launch_btn = tk.Button(status, text="ЗАПУСК", command=self._launch,
-                               bg="#22c55e", fg="white", bd=0, height=2, width=18,
-                               font=("Segoe UI", 12, "bold"))
-        launch_btn.pack(fill="x", pady=(8, 10))
+        callback = {"setStatus": set_status, "setProgress": set_progress, "setMax": set_max}
 
-        close_btn = tk.Button(status, text="Закрыть", command=self.destroy,
-                              bg="#374151", fg="#f3f4f6", bd=0, height=2, width=18,
-                              font=("Segoe UI", 10, "bold"))
-        close_btn.pack(fill="x")
+        def worker():
+            try:
+                minecraft_launcher_lib.install.install_minecraft_version(
+                    version_id, str(self.minecraft_dir), callback=callback
+                )
+                self.events.put(("installed", version_id))
+            except Exception as exc:
+                self.events.put(("error", f"Ошибка установки {version_id}: {exc}"))
+        threading.Thread(target=worker, daemon=True).start()
 
-    def _browse(self, field_name: str) -> None:
-        if field_name == "java":
-            path = filedialog.askopenfilename(
-                title="Выберите Java",
-                filetypes=[("Executable", ["java", "java.exe"]), ("All files", "*.*")],
-            )
-            if path:
-                self.java_var.set(path)
-        elif field_name == "jar":
-            path = filedialog.askopenfilename(
-                title="Выберите JAR клиента",
-                filetypes=[("Java archive", "*.jar"), ("All files", "*.*")],
-            )
-            if path:
-                self.jar_var.set(path)
-        elif field_name == "dir":
-            path = filedialog.askdirectory(title="Выберите папку игры")
-            if path:
-                self.game_dir_var.set(path)
+    def _launch_info(self):
+        messagebox.showinfo("CatLauncher", "Для безопасного запуска официальной версии нужно подключить вход через Microsoft и проверить владение Minecraft.")
 
-    def _launch(self) -> None:
+    def _poll_events(self):
         try:
-            config = LaunchConfig(
-                username=self.username_var.get().strip() or "Player",
-                java_path=self.java_var.get().strip(),
-                game_dir=self.game_dir_var.get().strip() or os.path.join(os.path.expanduser("~"), ".minecraft"),
-                minecraft_jar=self.jar_var.get().strip(),
-                memory_mb=int(self.memory_var.get() or 2048),
-                width=int(self.width_var.get() or 1280),
-                height=int(self.height_var.get() or 720),
-                server=self.server_var.get().strip(),
-            )
-            launch_game(config)
-            messagebox.showinfo("CatLauncher", "Minecraft запущен.")
-        except ValueError as exc:
-            messagebox.showerror("Ошибка настройки", str(exc))
-        except Exception as exc:  # pragma: no cover - GUI fallback
-            messagebox.showerror("Ошибка запуска", f"Не удалось запустить игру: {exc}")
+            while True:
+                event = self.events.get_nowait()
+                kind = event[0]
+                if kind == "catalog":
+                    self.versions = event[1]
+                    self.installed_ids = event[2]
+                    self.busy = False
+                    self.status_var.set("Каталог Mojang загружен")
+                    self._apply_filter()
+                elif kind == "status":
+                    self.status_var.set(event[1])
+                elif kind == "progress":
+                    self.progress.configure(value=max(0, min(100, event[1])))
+                elif kind == "maximum":
+                    self.progress.configure(maximum=max(1, event[1]))
+                elif kind == "installed":
+                    version_id = event[1]
+                    self.installed_ids.add(version_id)
+                    self.busy = False
+                    self.status_var.set(f"Minecraft {version_id} установлен")
+                    self._apply_filter()
+                    self._on_select()
+                    messagebox.showinfo("Готово", f"Minecraft {version_id} успешно установлен.")
+                elif kind == "error":
+                    self.busy = False
+                    self.status_var.set("Возникла ошибка")
+                    if self.selected_version:
+                        self.install_button.configure(state="normal")
+                    messagebox.showerror("CatLauncher", event[1])
+        except queue.Empty:
+            pass
+        self.after(120, self._poll_events)
 
 
 def main() -> None:
