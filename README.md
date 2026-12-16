@@ -1,43 +1,27 @@
-# CatLauncher
+# CatLauncher — Rust Edition
 
-CatLauncher — лаунчер Minecraft Java Edition для Windows.
+Нативный лаунчер Minecraft Java Edition для Windows 10/11, написанный на Rust.
 
-## Возможности
+## Уже реализовано
+- Нативное окно на egui/eframe, без Python и Tkinter.
+- Загрузка официального каталога Mojang.
+- Поиск и фильтры Release, Snapshot, Beta и Alpha.
+- Выбор версии и загрузка её JSON-метаданных и клиентского JAR в `.minecraft/versions`.
+- Сборка Windows EXE через GitHub Actions.
 
-- каталог официальных версий Minecraft от Mojang;
-- фильтры: релизы, снапшоты, Beta и Alpha;
-- поиск по номеру версии;
-- установка выбранной версии и необходимых игровых файлов;
-- отображение уже установленных версий;
-- графический интерфейс в тёмном стиле.
+## Сборка EXE
+1. Открой вкладку **Actions**.
+2. Запусти **Build CatLauncher (Rust)** или дождись автоматической сборки.
+3. Открой успешный запуск workflow.
+4. Скачай артефакт **CatLauncher-Windows** — внутри будет `catlauncher.exe`.
 
-## Сборка CatLauncher.exe через GitHub Actions
-
-1. Открой [Actions](https://github.com/saveliyb703/CatLauncher/actions).
-2. Выбери **Build CatLauncher EXE**.
-3. Нажми **Run workflow** и выбери ветку `main`.
-4. Дождись зелёной галочки.
-5. Открой запуск workflow и скачай артефакт **CatLauncher-Windows**.
-6. Распакуй ZIP — внутри будет `CatLauncher.exe`.
-
-После каждого push в `main` или `master` сборка запускается автоматически.
-
-## Локальная сборка на Windows
-
-Требуется Python 3.11 или новее:
-
+Локальная сборка при установленном Rust:
 ```powershell
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt pyinstaller
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name CatLauncher --paths . --collect-all minecraft_launcher_lib build_entry.py
+cargo build --release
 ```
+Результат: `target/release/catlauncher.exe`.
 
-Файл появится в `dist/CatLauncher.exe`.
+## Что ещё не готово
+Это первый этап переноса, а не готовый игровой лаунчер: текущая установка загружает метаданные и клиентский JAR, но пока не устанавливает все библиотеки, natives и assets. Запуск игры и авторизация Microsoft также ещё не реализованы. Не вводи пароль Microsoft в сторонних формах.
 
-## Важно
-
-Сейчас CatLauncher умеет получать каталог и устанавливать официальные версии Minecraft. Запуск установленной игры требует следующего этапа — безопасной авторизации Microsoft и проверки лицензии Minecraft. Кнопка запуска пока отключена; лаунчер не использует тестовые или обходные аккаунты.
-
-## Библиотеки
-
-- [minecraft-launcher-lib](https://minecraft-launcher-lib.readthedocs.io/) — каталог, загрузка и установка игровых файлов.
+AutoBhop и игровые читы не входят в CatLauncher.
